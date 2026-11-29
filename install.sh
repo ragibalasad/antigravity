@@ -8,14 +8,27 @@
 # ==============================================================================
 set -euo pipefail
 
-# 1. Self-elevation to root (pkexec for GUI, sudo for CLI)
+# 1. Resolve absolute paths before elevation (pkexec resets PWD to /root)
+SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
+CALLER_PWD="${CALLER_PWD:-$(pwd)}"
+CALLER_HOME="${CALLER_HOME:-${HOME}}"
+
 if [ "$(id -u)" -ne 0 ]; then
+  ELEVATED_ARGS=()
+  for arg in "$@"; do
+    if [ -e "${arg}" ]; then
+      ELEVATED_ARGS+=("$(readlink -f "${arg}")")
+    else
+      ELEVATED_ARGS+=("${arg}")
+    fi
+  done
+
   if command -v pkexec >/dev/null 2>&1 && [ -n "${DISPLAY:-${WAYLAND_DISPLAY:-}}" ]; then
     echo "Requesting root privileges via pkexec..."
-    exec pkexec env DISPLAY="${DISPLAY:-}" WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-}" XAUTHORITY="${XAUTHORITY:-}" "$0" "$@"
+    exec pkexec env DISPLAY="${DISPLAY:-}" WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-}" XAUTHORITY="${XAUTHORITY:-}" CALLER_PWD="${CALLER_PWD}" CALLER_HOME="${CALLER_HOME}" "${SCRIPT_PATH}" ${ELEVATED_ARGS[@]+"${ELEVATED_ARGS[@]}"}
   elif command -v sudo >/dev/null 2>&1; then
     echo "Requesting root privileges via sudo..."
-    exec sudo "$0" "$@"
+    exec sudo env CALLER_PWD="${CALLER_PWD}" CALLER_HOME="${CALLER_HOME}" "${SCRIPT_PATH}" ${ELEVATED_ARGS[@]+"${ELEVATED_ARGS[@]}"}
   else
     echo "Error: This script must be run as root." >&2
     exit 1
@@ -28,7 +41,13 @@ if [ -n "${CALLER_USER}" ] && [[ "${CALLER_USER}" =~ ^[0-9]+$ ]]; then
   CALLER_USER="$(id -un "${CALLER_USER}" 2>/dev/null || echo "")"
 fi
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+USER_HOME="${CALLER_HOME:-}"
+if [ -z "${USER_HOME}" ] && [ -n "${CALLER_USER}" ] && id -u "${CALLER_USER}" >/dev/null 2>&1; then
+  USER_HOME="$(getent passwd "${CALLER_USER}" | cut -d: -f6 || true)"
+fi
+USER_HOME="${USER_HOME:-${HOME}}"
+
+SCRIPT_DIR="$(cd "$(dirname "${SCRIPT_PATH}")" && pwd)"
 
 # 2. Locate tar archives
 APP_TAR="${1:-}"
@@ -37,9 +56,9 @@ IDE_TAR="${2:-}"
 if [ -z "${APP_TAR}" ] || [ ! -f "${APP_TAR}" ]; then
   APP_CANDIDATES=(
     "${SCRIPT_DIR}/Antigravity.tar.gz"
-    "$(pwd)/Antigravity.tar.gz"
-    "${HOME}/Downloads/antigravity-setup/Antigravity.tar.gz"
-    "${HOME}/Downloads/Antigravity.tar.gz"
+    "${CALLER_PWD}/Antigravity.tar.gz"
+    "${USER_HOME}/Downloads/antigravity-setup/Antigravity.tar.gz"
+    "${USER_HOME}/Downloads/Antigravity.tar.gz"
   )
   for candidate in "${APP_CANDIDATES[@]}"; do
     if [ -f "${candidate}" ]; then
@@ -52,9 +71,9 @@ fi
 if [ -z "${IDE_TAR}" ] || [ ! -f "${IDE_TAR}" ]; then
   IDE_CANDIDATES=(
     "${SCRIPT_DIR}/Antigravity IDE.tar.gz"
-    "$(pwd)/Antigravity IDE.tar.gz"
-    "${HOME}/Downloads/antigravity-setup/Antigravity IDE.tar.gz"
-    "${HOME}/Downloads/Antigravity IDE.tar.gz"
+    "${CALLER_PWD}/Antigravity IDE.tar.gz"
+    "${USER_HOME}/Downloads/antigravity-setup/Antigravity IDE.tar.gz"
+    "${USER_HOME}/Downloads/Antigravity IDE.tar.gz"
   )
   for candidate in "${IDE_CANDIDATES[@]}"; do
     if [ -f "${candidate}" ]; then
@@ -274,12 +293,9 @@ update-desktop-database /usr/share/applications 2>/dev/null || true
 gtk-update-icon-cache -f -t /usr/share/icons/hicolor 2>/dev/null || true
 
 # Refresh user cache if executed via sudo/pkexec
-if [ -n "${CALLER_USER}" ] && id -u "${CALLER_USER}" >/dev/null 2>&1; then
-  USER_HOME="$(eval echo "~${CALLER_USER}")"
-  if [ -d "${USER_HOME}" ]; then
-    update-desktop-database "${USER_HOME}/.local/share/applications" 2>/dev/null || true
-    gtk-update-icon-cache -f -t "${USER_HOME}/.local/share/icons/hicolor" 2>/dev/null || true
-  fi
+if [ -n "${USER_HOME}" ] && [ "${USER_HOME}" != "/root" ] && [ -d "${USER_HOME}" ]; then
+  update-desktop-database "${USER_HOME}/.local/share/applications" 2>/dev/null || true
+  gtk-update-icon-cache -f -t "${USER_HOME}/.local/share/icons/hicolor" 2>/dev/null || true
 fi
 
 echo ""

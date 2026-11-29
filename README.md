@@ -1,31 +1,64 @@
-# Antigravity Linux One-Shot Installer
+# Antigravity Linux Installer
 
-Automated, system-wide installer for **Antigravity Desktop Application** and **Antigravity IDE** on Linux.
+A simple one-step script (`install.sh`) that installs **Antigravity** and **Antigravity IDE** system-wide on Linux, sets up terminal commands, and fixes desktop menu icons so they don't appear blank.
 
-## Features
+---
 
-- **Root Privilege Auto-Elevation**: Uses `pkexec` (native desktop authentication dialog in GUI environments) or `sudo` (in terminal sessions).
-- **Embedded Icon Unpacking**: Automatically parses the Electron `resources/app.asar` archive to extract the official high-resolution `icon.png` (512x512) and IDE icon `code.png` (1024x1024).
-- **Multi-Resolution Icon Sets**: Generates complete standard hicolor icon themes (`16x16`, `24x24`, `32x32`, `48x48`, `64x64`, `128x128`, `256x256`, `512x512`, `1024x1024`) and pixmaps in `/usr/share/icons/hicolor/` and `/usr/share/pixmaps/`.
-- **System-wide Integration**:
-  - Installs core app into `/opt/antigravity` (with `/opt/antigravity-app` compatibility symlinks).
-  - Installs IDE into `/opt/antigravity-ide`.
-  - Configures setuid permissions on `chrome-sandbox` (`chmod 4755`).
-  - Creates global CLI shortcuts in `/usr/local/bin` (`antigravity`, `antigravity-app`, `antigravity-ide`, `agy-ide`).
-  - Registers validated FreeDesktop `.desktop` launchers in `/usr/share/applications/` with accurate `StartupWMClass`.
-  - Flushes and updates icon caches and desktop application databases.
+## What You Need
 
-## Usage
+Download both Linux `.tar.gz` archives:
+- `Antigravity.tar.gz`
+- `Antigravity IDE.tar.gz`
 
-Place `install.sh` in the same directory as `Antigravity.tar.gz` and `Antigravity IDE.tar.gz` (or keep the archives in `~/Downloads`), then run:
+Put them in the same folder as `install.sh` (or keep them in `~/Downloads`).
 
-```bash
-chmod +x install.sh
-./install.sh
-```
+---
 
-You can also pass custom archive paths as arguments:
+## How to Install
 
-```bash
-./install.sh /path/to/Antigravity.tar.gz /path/to/"Antigravity IDE.tar.gz"
-```
+1. Open a terminal in the folder containing `install.sh`.
+2. Make the script executable (you only need to do this once):
+   ```bash
+   chmod +x install.sh
+   ```
+3. Run the installer:
+   ```bash
+   ./install.sh
+   ```
+4. Enter your password when prompted (it uses your desktop password prompt or `sudo` to install into `/opt`).
+
+---
+
+## How to Update to a New Version
+
+When a new version comes out:
+
+- **Easiest way:** Replace the old `.tar.gz` file in the same folder as `install.sh` (keeping the exact name `Antigravity.tar.gz` or `Antigravity IDE.tar.gz`), then run:
+  ```bash
+  ./install.sh
+  ```
+- **Or pass the file paths directly** (Antigravity App first, Antigravity IDE second):
+  ```bash
+  ./install.sh /path/to/Antigravity.tar.gz "/path/to/Antigravity IDE.tar.gz"
+  ```
+
+> **Note:** Both archives are needed each time you run the script. Your personal settings and workspace data are kept safe during updates.
+
+---
+
+## How to Launch the Apps
+
+- **From your Desktop Menu:** Search for **Antigravity** or **Antigravity IDE**.
+- **From any Terminal:**
+  - `antigravity` (or `antigravity-app`) — launches the Antigravity Desktop App
+  - `antigravity-ide` (or `agy-ide`) — launches Antigravity IDE
+
+---
+
+## What the Script Does Behind the Scenes
+
+- Extracts the apps into `/opt/antigravity` and `/opt/antigravity-ide`
+- Sets `chrome-sandbox` permissions (`4755`) so Electron sandboxing works properly
+- Extracts the embedded app icon from `resources/app.asar` and the IDE icon (`code.png`), then generates icons across sizes (`16x16` to `1024x1024`) in `/usr/share/icons/hicolor/` and `/usr/share/pixmaps/`
+- Creates menu shortcuts in `/usr/share/applications/` and terminal links in `/usr/local/bin/`
+- Refreshes your desktop and icon caches automatically
